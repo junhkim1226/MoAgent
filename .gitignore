@@ -1,0 +1,68 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Environments
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+
+# Local data and generated artifacts
+data/*
+!data/drug_target.json
+!data/split/
+!data/split/*.tsv
+!data/kg/
+!data/kg/*.csv
+!data/chembl/
+!data/chembl/chembl_target.tsv
+!data/uniprot/
+!data/uniprot/gene_symbol_to_uniprot_name.tsv
+log/
+logs/
+cache/
+debug/
+results/
+moa_results/
+outputs/
+tmp/
+PAPER/
+jobscript/
+
+# External code, model weights, and downloaded assets
+external/codes/*
+!external/codes/.gitkeep
+external/assets/*
+!external/assets/.gitkeep
+external/weights/
+external/neo4j/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.rar
+*.zip
+*.tar
+*.tar.gz
+
+# HPC / Slurm outputs
+slurm-*.out
+*.out
+*.err
+slurm_log/
+
+# Notebooks
+.ipynb_checkpoints/
+
+# OS/editor
+.DS_Store
+.vscode/
+.idea/
