@@ -1,0 +1,4 @@
+pert_id	canonical_smiles
+BRD-A	CCC
+BRD-B	CCO
+BRD-C	CCN

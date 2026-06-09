@@ -1,0 +1,39 @@
+version: lincs_level4_runtime_v1
+
+raw:
+  clue_dir: data/clue.io
+  split_dir: data/split
+
+output:
+  processed_dir: data/processed/lincs_level4_runtime
+  runtime_processed_dir: data/clue.io/processed
+  write_runtime_copy: true
+
+cell_lines:
+  - A549
+
+search_pool:
+  # Runtime default: no benchmark split is required. The search pool is all
+  # usable compound perturbations that pass the filters below.
+  mode: filtered
+
+splits:
+  train_template: "{cell}_train.tsv"
+  test_template: "{cell}_test.tsv"
+
+filters:
+  # Runtime defaults keep the search pool manageable. Override with
+  # PERT_TIME="6 24", PERT_DOSE="1 10", or SEARCH_POOL=all/full.
+  pert_times:
+    - 24
+  pert_time_units:
+    - h
+  pert_dose:
+    - 10
+  pert_dose_units:
+    - uM
+  require_no_failure: true
+
+references:
+  kg_dir: data/kg
+  drug_target_path: data/drug_target.json

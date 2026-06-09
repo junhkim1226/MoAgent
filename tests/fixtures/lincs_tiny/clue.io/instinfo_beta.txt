@@ -1,0 +1,6 @@
+sample_id	pert_id	cmap_name	pert_type	cell_iname	pert_dose	pert_dose_unit	pert_time	pert_time_unit	failure_mode
+TRAIN_1	BRD-A	drug-a	trt_cp	A549	10	uM	24	h	
+TEST_1	BRD-B	drug-b	trt_cp	A549	3	uM	6	h	
+XPR_1	GENE1	GENE1	trt_xpr	A549	0		96	h	
+SH_1	GENE2	GENE2	trt_sh	A549	0		96	h	
+OTHER_CELL	BRD-C	drug-c	trt_cp	PC3	10	uM	24	h	

@@ -1,0 +1,16 @@
+{
+  "source": "LINCS level4_beta_trt_cp GCTX",
+  "sample_id": "ERAM001_A549_24H_X2_B21:N18",
+  "gctx_path": "/home/junhkim/WORK/MOAGENT/MoAgent/data/clue.io/level4_beta_trt_cp_n1805898x12328.gctx",
+  "expression_file": "/home/junhkim/WORK/MOAGENT/MoAgent/tmp/external_query_from_gctx/ERAM001_A549_24H_X2_B21_N18_expression.csv",
+  "n_genes": 12328,
+  "pert_id": "BRD-K66175015",
+  "cmap_name": "afatinib",
+  "pert_type": "trt_cp",
+  "cell_iname": "A549",
+  "pert_dose": "0.53",
+  "pert_dose_unit": "uM",
+  "pert_time": "24.0",
+  "pert_time_unit": "h",
+  "smiles": "CN(C)CC=CC(=O)Nc1cc2c(Nc3ccc(F)c(Cl)c3)ncnc2cc1OC1CCOC1"
+}

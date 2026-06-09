@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MoAgent Workbench</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">M</div>
+          <div>
+            <h1>MoAgent Workbench</h1>
+            <div class="repo-line" id="repoRoot">Loading repository...</div>
+          </div>
+        </div>
+        <div class="top-actions">
+          <button class="ghost-button" type="button" id="refreshStatusBtn">Refresh</button>
+          <a class="ghost-button link-button" href="/api/status" target="_blank" rel="noreferrer">Status JSON</a>
+        </div>
+      </header>
+
+      <section class="status-grid" aria-label="Runtime status">
+        <div class="status-item">
+          <span class="status-label">Branch</span>
+          <span class="status-value" id="branchStatus">-</span>
+        </div>
+        <div class="status-item">
+          <span class="status-label">Python</span>
+          <span class="status-value mono" id="pythonStatus">-</span>
+        </div>
+        <div class="status-item">
+          <span class="status-label">API keys</span>
+          <span class="status-value" id="envStatus">-</span>
+        </div>
+        <div class="status-item">
+          <span class="status-label">Data</span>
+          <span class="status-value" id="dataStatus">-</span>
+        </div>
+      </section>
+
+      <main class="workspace">
+        <section class="panel output-panel" aria-label="Run output">
+          <div class="panel-head">
+            <div>
+              <h2>Run Output</h2>
+              <span class="subtle" id="activeJobTitle">Select or start a job to follow live logs.</span>
+            </div>
+            <div class="panel-actions">
+              <button class="ghost-button small-button" type="button" id="toggleConsoleBtn">Hide log</button>
+              <span class="run-pill" id="activeJobStatus">idle</span>
+            </div>
+          </div>
+          <div class="summary-panel" id="summaryPanel">
+            <div class="summary-empty">Start a MoAgent run to see a structured summary here.</div>
+          </div>
+          <pre class="console" id="consoleLog">Start a run or a dry run to see command output.</pre>
+          <div class="artifact-layout">
+            <div>
+              <div class="artifact-head">Artifacts</div>
+              <button class="ghost-button small-button" type="button" id="downloadArtifactBtn" disabled>Download selected</button>
+              <div class="artifact-list" id="artifactList"></div>
+            </div>
+            <div>
+              <div class="artifact-head">Preview</div>
+              <div class="artifact-preview" id="artifactPreview">Select an artifact.</div>
+            </div>
+          </div>
+        </section>
+
+        <aside class="panel jobs-panel" aria-label="Jobs">
+          <div class="panel-head compact-head">
+            <div>
+              <h2>Jobs</h2>
+              <span class="subtle" id="jobCount">No jobs</span>
+            </div>
+            <div class="panel-actions">
+              <select class="small-select" id="downloadScope" aria-label="Download scope">
+                <option value="markdown">Reports</option>
+                <option value="trajectory">All trajectories</option>
+              </select>
+              <button class="ghost-button small-button" type="button" id="downloadJobBtn" disabled>Download</button>
+              <button class="ghost-button small-button" type="button" id="stopJobBtn" disabled>Stop</button>
+            </div>
+          </div>
+          <div class="job-list" id="jobList" aria-live="polite"></div>
+        </aside>
+
+        <section class="setup-stack" aria-label="Preparation and run setup">
+          <details class="panel collapsible-panel" open>
+            <summary class="panel-summary">
+              <div>
+                <h2>Data Preparation</h2>
+                <span class="subtle">Build the processed LINCS metadata used by benchmark and runtime runs.</span>
+              </div>
+              <span class="summary-cue">Toggle</span>
+            </summary>
+            <form id="dataForm" class="form-stack compact-form">
+              <div class="section-band">
+                <div class="form-grid two-col">
+                  <label class="field">
+                    <span class="label-row">Cell line <span class="help-dot" title="Cell line used for LINCS perturbation metadata and sample-id files.">?</span></span>
+                    <select id="dataCellId">
+                      <option value="A549">A549</option>
+                      <option value="MCF7">MCF7</option>
+                      <option value="PC3">PC3</option>
+                    </select>
+                    <small>Prepare outputs such as `mcf7_train_sample_id.txt` for the selected cell.</small>
+                  </label>
+                  <label class="field">
+                    <span class="label-row">Search pool <span class="help-dot" title="Benchmark uses tracked train/test split files. Filtered builds a practical runtime candidate pool. All keeps every usable compound perturbation for the cell.">?</span></span>
+                    <select id="dataSearchPool">
+                      <option value="filtered">Filtered runtime</option>
+                      <option value="all">All usable</option>
+                      <option value="benchmark">Benchmark split</option>
+                    </select>
+                    <small>Use `Benchmark split` before manuscript-style reproduction or split-based tests.</small>
+                  </label>
+                </div>
+                <label class="field">
+                  <span class="label-row">Data base dir <span class="help-dot" title="Root directory containing data/clue.io, data/split, data/kg, and optional external assets. Auto-detected when left blank.">?</span></span>
+                  <input id="dataBaseDir" type="text" placeholder="Auto-detected" />
+                  <small>Leave blank unless you intentionally want to use another data checkout.</small>
+                </label>
+              </div>
+
+              <div class="section-band">
+                <h3>Metadata Filters</h3>
+                <span class="subtle" id="metadataFilterHint">Applied to the filtered runtime pool.</span>
+                <div class="form-grid two-col">
+                  <label class="field">
+                    <span class="label-row">Times <span class="help-dot" title="Accepted perturbation times. You can enter multiple values separated by spaces or commas.">?</span></span>
+                    <input id="pertTime" type="text" value="24" />
+                    <small>Examples: `24`, `6 24`, or `6,24`.</small>
+                  </label>
+                  <label class="field">
+                    <span class="label-row">Doses <span class="help-dot" title="Accepted perturbation doses. You can enter multiple values separated by spaces or commas.">?</span></span>
+                    <input id="pertDose" type="text" value="10" />
+                    <small>Examples: `10`, `1 10`, or `0.1,1,10`.</small>
+                  </label>
+                </div>
+                <div class="form-grid two-col">
+                  <label class="field">
+                    <span>Time unit</span>
+                    <input id="pertTimeUnit" type="text" value="h" />
+                  </label>
+                  <label class="field">
+                    <span>Dose unit</span>
+                    <input id="pertDoseUnit" type="text" value="uM" />
+                  </label>
+                </div>
+                <div class="inline-options">
+                  <label class="toggle-line" title="When checked, the command is printed and validated without writing processed files.">
+                    <input id="dataDryRun" type="checkbox" />
+                    <span>Dry run only</span>
+                  </label>
+                  <label class="toggle-line" title="Run data validation after a real prepare job finishes.">
+                    <input id="validateAfter" type="checkbox" checked />
+                    <span>Validate after prepare</span>
+                  </label>
+                </div>
+              </div>
+              <button class="secondary-button full-width" type="submit">Prepare data</button>
+            </form>
+          </details>
+
+          <details class="panel collapsible-panel" open>
+            <summary class="panel-summary">
+              <div>
+                <h2>Run Setup</h2>
+                <span class="subtle">Configure one MoAgent run, then launch or dry-run the exact command.</span>
+              </div>
+              <span class="summary-cue">Toggle</span>
+            </summary>
+
+            <form id="runForm" class="form-stack">
+              <div class="section-band">
+                <div class="mode-tabs" role="tablist" aria-label="Input mode">
+                  <button class="tab-button active" type="button" data-input-mode="sample" title="Use a LINCS sample_id and retrieve metadata from processed CLUE files.">LINCS</button>
+                  <button class="tab-button" type="button" data-input-mode="external" title="Run on a user-provided compound with SMILES and optional expression signature.">External</button>
+                </div>
+                <div class="form-grid two-col">
+                  <label class="field">
+                    <span class="label-row">Cell line <span class="help-dot" title="Cell context used for expression, pathway, TF, and XPR evidence.">?</span></span>
+                    <select id="cellId">
+                      <option value="A549">A549</option>
+                      <option value="MCF7">MCF7</option>
+                      <option value="PC3">PC3</option>
+                    </select>
+                    <small>Must match prepared metadata for split-based LINCS runs.</small>
+                  </label>
+                  <label class="field">
+                    <span class="label-row">Search pool <span class="help-dot" title="Controls which processed sample-id list is used for retrieval. Benchmark requires train/test files; filtered/all use runtime search files.">?</span></span>
+                    <select id="searchPool">
+                      <option value="filtered">Filtered runtime</option>
+                      <option value="all">All usable</option>
+                      <option value="benchmark">Benchmark split</option>
+                    </select>
+                    <small>`Benchmark split` reproduces train/test-style evaluation inputs.</small>
+                  </label>
+                </div>
+
+                <div class="form-grid">
+                  <label class="field">
+                    <span class="label-row">Run name <span class="help-dot" title="Human-readable name used in the run environment. The log directory can be set separately below.">?</span></span>
+                    <input id="runName" type="text" placeholder="gui_mcf7_example" />
+                    <small>The GUI launches the full MoAgent reasoning workflow. Use dry run to inspect the exact command before execution.</small>
+                  </label>
+                </div>
+              </div>
+
+              <div class="section-band input-section" id="sampleFields">
+                <h3>LINCS Input</h3>
+                <label class="field">
+                  <span class="label-row">Sample ID <span class="help-dot" title="LINCS perturbation sample to analyze. If blank, the wrapper picks the first sample from the selected processed pool.">?</span></span>
+                  <input id="sampleId" type="text" placeholder="Leave blank for first available sample" />
+                  <small>For controlled tests, paste one `sample_id` from the prepared test split.</small>
+                </label>
+              </div>
+
+              <div class="section-band input-section hidden" id="externalFields">
+                <h3>External Input</h3>
+                <div class="form-grid two-col">
+                  <label class="field">
+                    <span class="label-row">Query ID <span class="help-dot" title="Stable identifier for the external compound. Used in logs and output filenames.">?</span></span>
+                    <input id="queryId" type="text" placeholder="afatinib_example" />
+                    <small>A short name without spaces works best.</small>
+                  </label>
+                  <label class="field">
+                    <span class="label-row">Expression file path <span class="help-dot" title="A local CSV/TSV/GCT-like expression signature for the query compound. MoAgent uses it to compute DEG, pathway, TF, expression-similarity, and XPR evidence.">?</span></span>
+                    <input id="expressionFile" type="text" placeholder="Auto-filled after upload" />
+                    <small>Auto-filled after choosing a file below, or manually set to an existing path. Optional if you only want structure/DTI evidence from SMILES.</small>
+                  </label>
+                </div>
+                <label class="field">
+                  <span class="label-row">SMILES <span class="help-dot" title="Canonical or input SMILES for the query compound. Enables structure and DTI evidence.">?</span></span>
+                  <textarea id="smiles" rows="3" placeholder="CN(C)CC=CC(=O)..."></textarea>
+                  <small>Required for external runs. LINCS sample runs resolve SMILES from CLUE metadata.</small>
+                </label>
+                <div class="upload-block">
+                  <div class="upload-copy">
+                    <strong>Upload expression signature</strong>
+                    <span>Choose a CSV/TSV/TXT/GCT file from your machine. The GUI stages it under `tmp/gui_uploads/` and fills the path above.</span>
+                  </div>
+                  <div class="file-row">
+                    <input id="expressionUpload" type="file" accept=".csv,.tsv,.txt,.gct" />
+                    <span id="uploadStatus" class="inline-status">No upload selected</span>
+                  </div>
+                </div>
+                <div class="form-grid two-col">
+                  <label class="field">
+                    <span class="label-row">Gene column <span class="help-dot" title="Column containing gene symbols. Leave blank for automatic detection.">?</span></span>
+                    <input id="expressionGeneColumn" type="text" placeholder="gene_symbol" />
+                  </label>
+                  <label class="field">
+                    <span class="label-row">Value column <span class="help-dot" title="Column containing signed perturbation statistics such as z-scores or log fold changes. Leave blank for automatic detection.">?</span></span>
+                    <input id="expressionValueColumn" type="text" placeholder="z_score" />
+                  </label>
+                </div>
+                <div class="expression-options">
+                  <h3>Expression Processing</h3>
+                  <div class="form-grid three-col">
+                    <label class="field">
+                      <span class="label-row">Format <span class="help-dot" title="Auto detects LINCS-like z-score tables or DESeq2-style differential expression tables.">?</span></span>
+                      <select id="expressionFormat">
+                        <option value="auto">Auto</option>
+                        <option value="zscore">Z-score</option>
+                        <option value="deseq">DESeq2</option>
+                      </select>
+                    </label>
+                    <label class="field">
+                      <span class="label-row">Search method <span class="help-dot" title="Auto uses GSEA for DESeq-style inputs and similarity search for z-score signatures.">?</span></span>
+                      <select id="expressionSearchMethod">
+                        <option value="auto">Auto</option>
+                        <option value="gsea">GSEA</option>
+                        <option value="cosine">Cosine</option>
+                        <option value="pearson">Pearson</option>
+                      </select>
+                    </label>
+                    <label class="field">
+                      <span class="label-row">Direction <span class="help-dot" title="Same finds perturbations matching the query program. Reverse prioritizes perturbations that oppose the query DEG program.">?</span></span>
+                      <select id="expressionSearchDirection">
+                        <option value="same">Same</option>
+                        <option value="reverse">Reverse</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div class="form-grid four-col">
+                    <label class="field">
+                      <span class="label-row">GSEA top K <span class="help-dot" title="Number of up/down query genes used for GSEA-style expression and XPR search.">?</span></span>
+                      <input id="expressionGseaTopK" type="number" min="1" max="1000" value="100" />
+                    </label>
+                    <label class="field">
+                      <span class="label-row">DESeq alpha <span class="help-dot" title="Adjusted p-value cutoff used to define significant DESeq up/down genes.">?</span></span>
+                      <input id="deseqAlpha" type="number" min="0" max="1" step="0.001" value="0.05" />
+                    </label>
+                    <label class="field">
+                      <span class="label-row">LFC threshold <span class="help-dot" title="Absolute log2 fold-change cutoff for DESeq up/down gene sets.">?</span></span>
+                      <input id="deseqLfcThreshold" type="number" min="0" step="0.1" value="1.0" />
+                    </label>
+                    <label class="field">
+                      <span class="label-row">Score column <span class="help-dot" title="Optional signed DESeq ranking column for GSEA fallback, such as stat. Leave blank to use log2FoldChange.">?</span></span>
+                      <input id="deseqScoreColumn" type="text" placeholder="log2FoldChange" />
+                    </label>
+                  </div>
+                  <small>Use `DESeq2` for RNA-seq differential-expression result tables with columns such as `log2FoldChange`, `pvalue`, and `padj`.</small>
+                </div>
+              </div>
+
+              <div class="section-band">
+                <h3>Evidence Hierarchy</h3>
+                <div class="evidence-groups">
+                  <fieldset class="evidence-group">
+                    <legend>1. Perception and Evidence Gathering</legend>
+                    <label class="toggle-card" title="Chemical similarity to known compounds. Strong structural analogs can anchor drug class and direct target hypotheses.">
+                      <input id="useStructure" type="checkbox" />
+                      <span><strong>Structure similarity</strong><small>Tanimoto-based analog retrieval from compound metadata.</small></span>
+                    </label>
+                    <label class="toggle-card" title="LINCS expression signature similarity to reference perturbagens with known targets.">
+                      <input id="useExpression" type="checkbox" checked />
+                      <span><strong>Expression similarity</strong><small>Phenotypic mimicry against compound perturbation signatures.</small></span>
+                    </label>
+                    <label class="toggle-card" title="PROGENy-like pathway activity estimates from the perturbation signature.">
+                      <input id="usePathway" type="checkbox" checked />
+                      <span><strong>Pathway activity</strong><small>Upstream pathway modulation inferred from expression changes.</small></span>
+                    </label>
+                    <label class="toggle-card" title="Transcription factor activity inferred from regulatory-network targets.">
+                      <input id="useTf" type="checkbox" checked />
+                      <span><strong>TF activity</strong><small>Regulatory response evidence used to support pathway hypotheses.</small></span>
+                    </label>
+                  </fieldset>
+
+                  <fieldset class="evidence-group">
+                    <legend>2. In-silico Verification</legend>
+                    <label class="toggle-card" title="Neo4j knowledge graph connectivity between candidate targets, pathways, and causal interactions.">
+                      <input id="useKg" type="checkbox" checked />
+                      <span><strong>KG connectivity</strong><small>SIGNOR-style causal graph evidence for candidate target plausibility.</small></span>
+                    </label>
+                    <label class="toggle-card" title="Drug-target interaction evidence from one selected provider: DeepDTAGen, BindingDB, or Boltz.">
+                      <input id="useDti" type="checkbox" checked />
+                      <span><strong>DTI prediction</strong><small>Target binding or affinity-like evidence for candidate proteins.</small></span>
+                    </label>
+                    <label class="toggle-card" title="Genetic perturbation signature checks against knockdown profiles.">
+                      <input id="useXpr" type="checkbox" checked />
+                      <span><strong>XPR knockdown</strong><small>Transcriptomic verification against gene perturbation signatures.</small></span>
+                    </label>
+                  </fieldset>
+
+                  <fieldset class="evidence-group">
+                    <legend>3. Hypothesis Refinement</legend>
+                    <label class="toggle-card" title="Expand and re-check nearby target hypotheses after initial verification.">
+                      <input id="useExpansion" type="checkbox" checked />
+                      <span><strong>Target expansion</strong><small>Iterative candidate expansion around supported mechanisms.</small></span>
+                    </label>
+                  </fieldset>
+                </div>
+              </div>
+
+              <div class="section-band">
+                <h3>DTI Provider</h3>
+                <label class="field">
+                  <span class="label-row">Provider <span class="help-dot" title="MoAgent uses one DTI provider per run. Use separate runs to compare providers.">?</span></span>
+                  <select id="dtiProvider">
+                    <option value="">Default DeepDTAGen</option>
+                    <option value="deepdta">DeepDTAGen</option>
+                    <option value="bindingdb">BindingDB</option>
+                    <option value="boltz">Boltz</option>
+                  </select>
+                  <small>BindingDB is an oracle-style lookup; Boltz is heavier and should be used selectively.</small>
+                </label>
+                <div class="conditional-options" id="deepdtaOptions">
+                  <div class="form-grid two-col">
+                    <label class="field">
+                      <span class="label-row">DTI assets dir <span class="help-dot" title="Directory containing DeepDTAGen tokenizers and pretrained model files. Auto-detected from BASE_DIR when blank.">?</span></span>
+                      <input id="dtiAssetsDir" type="text" placeholder="Auto-detected" />
+                    </label>
+                    <label class="field">
+                      <span class="label-row">DeepDTAGen Python <span class="help-dot" title="Interpreter inside the DeepDTAGen environment. Auto-detected from external/codes/DeepDTAGen/.venv when blank.">?</span></span>
+                      <input id="deepdtagenPython" type="text" placeholder="Auto-detected" />
+                    </label>
+                  </div>
+                </div>
+                <div class="conditional-options hidden" id="boltzOptions">
+                  <div class="form-grid two-col">
+                    <label class="field">
+                      <span class="label-row">Boltz device <span class="help-dot" title="Use CPU for small smoke tests or CUDA on an allocated compute node.">?</span></span>
+                      <select id="boltzDevice">
+                        <option value="cpu">CPU</option>
+                        <option value="cuda">CUDA</option>
+                      </select>
+                    </label>
+                    <label class="field">
+                      <span class="label-row">Max Boltz targets <span class="help-dot" title="Limits how many candidate targets are sent to Boltz in this run. Lower values reduce runtime.">?</span></span>
+                      <input id="boltzMaxTargets" type="number" min="1" max="20" value="3" />
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <div class="section-band">
+                <h3>LLM</h3>
+                <div class="form-grid two-col">
+                  <label class="field">
+                    <span class="label-row">Provider <span class="help-dot" title="Provider used for MoAgent reasoning. The matching API key should be available in `.env` or the shell.">?</span></span>
+                    <select id="llmProvider">
+                      <option value="openai">OpenAI</option>
+                      <option value="google">Google</option>
+                      <option value="bizrouter">BizRouter</option>
+                    </select>
+                    <small>OpenAI is the default provider for the public reproduction workflow.</small>
+                  </label>
+                  <label class="field">
+                    <span class="label-row">Model <span class="help-dot" title="Preset model names for the selected provider. Choose a stronger model for final runs and a smaller model for smoke checks.">?</span></span>
+                    <select id="model"></select>
+                    <small>The default is `gpt-4.1`.</small>
+                  </label>
+                </div>
+              </div>
+
+              <div class="section-band">
+                <h3>Run Parameters</h3>
+                <div class="form-grid three-col">
+                  <label class="field">
+                    <span class="label-row">Temperature <span class="help-dot" title="LLM sampling temperature. Keep at 0.0 for reproducible reasoning.">?</span></span>
+                    <input id="temperature" type="number" min="0" max="2" step="0.1" value="0.0" />
+                  </label>
+                  <label class="field">
+                    <span class="label-row">Max replans <span class="help-dot" title="Maximum number of reflection/replanning loops in full mode.">?</span></span>
+                    <input id="maxReplans" type="number" min="0" max="20" value="3" />
+                  </label>
+                  <label class="field">
+                    <span class="label-row">Expansion iterations <span class="help-dot" title="Maximum number of target expansion rounds after initial verification.">?</span></span>
+                    <input id="maxExpansionIterations" type="number" min="0" max="20" value="2" />
+                  </label>
+                </div>
+                <div class="form-grid two-col">
+                  <label class="field">
+                    <span class="label-row">Drug type <span class="help-dot" title="Therapeutic or chemical class used as biological context in interpretation prompts.">?</span></span>
+                    <input id="drugType" type="text" value="Protein Kinase Inhibitor" />
+                  </label>
+                  <label class="field">
+                    <span class="label-row">Exclude genes <span class="help-dot" title="Space-separated genes excluded from explicit direct-target use. This is used for target-blind-style settings.">?</span></span>
+                    <input id="excludeGenes" type="text" placeholder="Leave blank for standard setting" />
+                  </label>
+                </div>
+              </div>
+
+              <details class="advanced-box">
+                <summary>Paths and Services</summary>
+                <div class="advanced-grid">
+                  <label class="field">
+                    <span class="label-row">Log directory <span class="help-dot" title="Directory where MoAgent writes run logs and artifacts. Auto-generated from the query when blank.">?</span></span>
+                    <input id="logDir" type="text" placeholder="log/gui/my_run" />
+                  </label>
+                  <label class="field">
+                    <span class="label-row">Data base dir <span class="help-dot" title="Root containing data/clue.io and external assets. Auto-detected when blank.">?</span></span>
+                    <input id="baseDir" type="text" placeholder="Auto-detected" />
+                  </label>
+                  <label class="field">
+                    <span class="label-row">Neo4j URL <span class="help-dot" title="Bolt URL for KG evidence. Leave blank to use the default or environment value.">?</span></span>
+                    <input id="neo4jUrl" type="text" placeholder="bolt://localhost:7687" />
+                  </label>
+                  <label class="field">
+                    <span class="label-row">Neo4j user <span class="help-dot" title="Neo4j username. Password is read from .env or the shell, not from the GUI.">?</span></span>
+                    <input id="neo4jUser" type="text" placeholder="neo4j" />
+                  </label>
+                </div>
+              </details>
+
+              <div class="action-row">
+                <button class="primary-button" type="submit">Start MoAgent</button>
+                <button class="secondary-button" type="button" id="dryRunBtn">Dry run</button>
+              </div>
+            </form>
+          </details>
+        </section>
+      </main>
+    </div>
+
+    <div class="toast-region" id="toastRegion" aria-live="polite"></div>
+    <script src="/static/app.js"></script>
+  </body>
+</html>

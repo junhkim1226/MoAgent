@@ -1,0 +1,3 @@
+[submodule "external/codes/DeepDTAGen"]
+	path = external/codes/DeepDTAGen
+	url = https://github.com/CSUBioGroup/DeepDTAGen.git

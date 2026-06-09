@@ -1,0 +1,56 @@
+[project]
+name = "moagent"
+version = "0.1.0"
+description = "Modular multi-agent workflow for drug mechanism-of-action prediction"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = [
+  "langgraph",
+  "langchain",
+  "langchain-classic",
+  "langchain_core",
+  "langchain_openai",
+  "langchain_google_genai",
+  "langchain-azure-ai",
+  "cmapPy",
+  "gseapy",
+  "pandas",
+  "pyyaml",
+  "numpy",
+  "scikit-learn",
+  "termcolor",
+  "rdkit",
+  "py2neo",
+  "langchain-community",
+  "langchain-tavily",
+  "duckduckgo-search",
+  "decoupler",
+  "chembl_webresource_client",
+  "pydeseq2",
+  "pyppeteer",
+  "numba>=0.57",
+]
+
+[project.scripts]
+moagent = "moagent.moagent:main"
+moagent-react = "moagent.react_agent:main"
+moagent-naive = "moagent.naive_llm:main"
+moagent-dti = "moagent.dti_toolkit:_run_cli"
+moagent-data = "moagent.data_pipeline.cli:main"
+moagent-evaluate = "moagent.evaluate_reproduction:main"
+moagent-gui = "moagent.gui_server:main"
+moagent-regenerate-narrative = "moagent.regenerate_moa_narrative:main"
+
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+moagent = ["gui_static/*"]
