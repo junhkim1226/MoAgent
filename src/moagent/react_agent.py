@@ -325,9 +325,9 @@ def generate_react_system_prompt(
   - IMPORTANT: You must provide both target_genes and tf_genes in the single input string
   - Use to verify that a target can explain observed TF activity changes""")
     
-    tools_desc.append("""- `find_crispr_knockdown_signatures`: Check gene knockdown signature similarity
+    tools_desc.append("""- `find_crispr_knockdown_signatures`: Compare LINCS XPR signatures with the compound using signed cosine similarity
   - Input: Comma-separated gene symbols (e.g., "EGFR, BRAF")
-  - Use to verify if knocking down a gene produces similar effects as the compound""")
+  - Higher positive similarity supports expression agreement; negative values indicate opposite effects. Treat missing data as unknown.""")
     
     tools_section = "\n\n".join(tools_desc)
     
@@ -366,7 +366,7 @@ You have access to the following tools to verify your hypotheses:
 1. **Verification status**: Verified targets (binding/KG evidence) rank highest.
 2. **Ranking Criteria (Strict)**:
    - **Primary**: DTI score (Higher pIC50 = higher rank)
-   - **Secondary**: CRISPR Knockdown Rank (Lower rank = higher priority)
+   - **Secondary**: LINCS XPR similarity (Higher signed top cosine = higher priority among scored candidates. Ranks are local to each tool call.)
    - **Tertiary**: KG Paths (More paths = higher rank)
 3. **Cross-modal consensus**: Targets supported by multiple input evidence types
 4. **Drug Type relevance**: Prioritize targets consistent with therapeutic class

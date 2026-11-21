@@ -12,6 +12,7 @@ Tools are divided into two categories:
 import os
 import json
 from typing import List, Dict, Any, Optional
+import numpy as np
 import pandas as pd
 
 from langchain_classic.tools import Tool
@@ -469,45 +470,60 @@ class ReactToolkit:
             return f"Error: {str(e)}"
 
     def find_crispr_knockdown_signatures(self, target_genes: str) -> str:
-        """
-        Finds gene knockdown signatures for target genes and compares with compound signature.
-        
-        This tool retrieves expression signatures from CRISPR knockdown experiments.
-        If knocking down a gene produces similar expression changes as the compound,
-        that gene is likely a target (loss-of-function mimicry).
-        
+        """Compare LINCS XPR expression signatures with the query compound.
+
         Input: Comma-separated list of gene symbols (e.g., "EGFR, BRAF, MAP2K1")
-        Output: Knockdown signature similarity for each target gene.
-        
-        High anti-correlation with compound signature supports target hypothesis.
+        Output: Highest and mean signed cosine similarity, number of scored
+        signatures, and rank among scored genes in this call. Positive values
+        indicate expression agreement and negative values indicate opposite
+        effects. Missing or unusable data do not receive a score or rank.
         """
         if not self._current_sample_id:
             return "No sample context set. Cannot compare signatures."
-        
-        # Parse target list
-        targets = [t.strip().upper() for t in target_genes.replace('[', '').replace(']', '').replace("'", '').replace('"', '').split(',')]
-        targets = [t for t in targets if t]
-        
+
+        symbols = (symbol.strip().upper() for symbol in target_genes.translate(
+            str.maketrans('', '', "[]'\""),
+        ).split(','))
+        targets = list(dict.fromkeys(symbol for symbol in symbols if symbol))
         if not targets:
             return "No valid target genes provided."
-        
+
+        mapping = self.lincs_toolkit.gene_to_xpr_sample_id
+        available = [target for target in targets if mapping.get(target)]
+        if not available:
+            return "\n".join(f"**{target}**: No LINCS XPR data available." for target in targets)
+
+        try:
+            scores = self.lincs_toolkit.find_similar_knockdown_signatures(
+                sample_id=self._current_sample_id,
+                similarity_method='cosine',
+                target_genes=available,
+                max_signatures=5000,
+            )
+        except Exception as exc:
+            return f"LINCS XPR comparison failed: {exc}"
+
+        scores = scores.loc[np.isfinite(scores['similarity'])]
+        summary = scores.groupby('cmap_name')['similarity'].agg(
+            top_similarity='max', mean_similarity='mean', scored_signatures='size',
+        )
+        summary['rank'] = summary['top_similarity'].rank(method='min', ascending=False).astype(int)
+
         output = []
         for target in targets:
-            try:
-                # Get knockdown sample IDs for this gene
-                gene_sample_mapping = self.lincs_toolkit.gene_to_xpr_sample_id
-                
-                if target not in gene_sample_mapping:
-                    output.append(f"**{target}**: No knockdown data available.")
-                    continue
-                
-                kd_sample_ids = gene_sample_mapping[target]
-                output.append(f"**{target}**: Found {len(kd_sample_ids)} knockdown samples.")
-                
-            except Exception as e:
-                output.append(f"**{target}**: Error - {str(e)}")
-        
-        return "\n".join(output) if output else "No knockdown signature data found."
+            if not mapping.get(target):
+                output.append(f"**{target}**: No LINCS XPR data available.")
+            elif target not in summary.index:
+                output.append(f"**{target}**: No LINCS XPR signature was scored in this call.")
+            else:
+                result = summary.loc[target]
+                output.append(
+                    f"**{target}**: rank {int(result['rank'])}/{len(summary)}, "
+                    f"top cosine {result['top_similarity']:+.4f}, "
+                    f"mean cosine {result['mean_similarity']:+.4f}, "
+                    f"{int(result['scored_signatures'])} scored signatures."
+                )
+        return "\n".join(output)
 
     # =========================================================================
     # Tool Generation
